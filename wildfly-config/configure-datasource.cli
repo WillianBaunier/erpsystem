@@ -1,0 +1,39 @@
+## Script executado durante o build da imagem Docker (ver Dockerfile) via
+## jboss-cli.sh --file=configure-datasource.cli
+##
+## Cria o modulo do driver JDBC do PostgreSQL e o DataSource unico do ERP.
+## Nenhuma credencial e hardcoded: os valores sensiveis usam expressoes
+## ${env.VARIAVEL} resolvidas em tempo de execucao do container.
+
+embed-server --std-out=echo --server-config=standalone-full.xml
+
+module add --name=org.postgresql --resources=/opt/jboss/wildfly/drivers/postgresql.jar --dependencies=javax.api,javax.transaction.api
+
+/subsystem=datasources/jdbc-driver=postgresql:add( \
+    driver-name=postgresql, \
+    driver-module-name=org.postgresql, \
+    driver-class-name=org.postgresql.Driver, \
+    driver-xa-datasource-class-name=org.postgresql.xa.PGXADataSource \
+)
+
+data-source add \
+    --name=ErpDS \
+    --jndi-name=java:/jboss/datasources/ErpDS \
+    --driver-name=postgresql \
+    --connection-url="jdbc:postgresql://${env.DB_HOST}:${env.DB_PORT}/${env.DB_NAME}" \
+    --user-name="${env.DB_USER}" \
+    --password="${env.DB_PASSWORD}" \
+    --min-pool-size=5 \
+    --max-pool-size=30 \
+    --pool-prefill=true \
+    --validate-on-match=true \
+    --background-validation=true \
+    --background-validation-millis=30000 \
+    --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker \
+    --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter \
+    --blocking-timeout-wait-millis="${env.DB_CONNECTION_TIMEOUT_MS:5000}" \
+    --enabled=true \
+    --jta=true \
+    --use-ccm=true
+
+stop-embedded-server

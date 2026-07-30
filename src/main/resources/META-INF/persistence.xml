@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="http://xmlns.jcp.org/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/persistence
+             http://xmlns.jcp.org/xml/ns/persistence/persistence_2_2.xsd"
+             version="2.2">
+
+    <!--
+        Persistence Unit unica do ERP.
+        DataSource "java:/jboss/datasources/ErpDS" configurado no WildFly
+        (ver wildfly-config/configure-datasource.cli), usando variaveis de
+        ambiente para usuario/senha - nenhuma credencial hardcoded.
+    -->
+    <persistence-unit name="erpPU" transaction-type="JTA">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <jta-data-source>java:/jboss/datasources/ErpDS</jta-data-source>
+
+        <class>br.com.erp.api.entity.Cliente</class>
+        <class>br.com.erp.api.entity.HistoricoAlteracaoCliente</class>
+        <class>br.com.erp.api.entity.Produto</class>
+        <class>br.com.erp.api.entity.Pedido</class>
+        <class>br.com.erp.api.entity.ItemPedido</class>
+        <class>br.com.erp.api.entity.Financeiro</class>
+        <class>br.com.erp.api.entity.Usuario</class>
+        <class>br.com.erp.api.entity.Permissao</class>
+
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+        <properties>
+            <!-- "validate": as tabelas sao criadas pelos scripts em /sql (ver docker-compose) -->
+            <property name="hibernate.hbm2ddl.auto" value="validate"/>
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="false"/>
+            <property name="hibernate.dialect" value="org.hibernate.dialect.PostgreSQLDialect"/>
+        </properties>
+    </persistence-unit>
+
+</persistence>
