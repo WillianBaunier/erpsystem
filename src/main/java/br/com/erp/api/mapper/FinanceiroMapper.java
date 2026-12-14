@@ -1,5 +1,6 @@
 package br.com.erp.api.mapper;
 
+import java.time.LocalDate;
 import br.com.erp.api.dto.FinanceiroDTO;
 import br.com.erp.api.entity.Financeiro;
 
@@ -25,7 +26,7 @@ public class FinanceiroMapper {
         dto.setFornecedor(f.getFornecedor());
         dto.setValor(f.getValor());
         dto.setVencimento(f.getVencimento());
-        dto.setStatus(f.getStatus().name());
+        dto.setStatus(f.statusEm(LocalDate.now()).name());
         dto.setDataLancamento(f.getDataLancamento());
         dto.setDataPagamento(f.getDataPagamento());
         return dto;

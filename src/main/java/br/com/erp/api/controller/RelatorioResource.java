@@ -1,5 +1,10 @@
 package br.com.erp.api.controller;
 
+import br.com.erp.api.audit.Auditar;
+import br.com.erp.api.security.Modulo;
+import br.com.erp.api.security.Operacao;
+import br.com.erp.api.security.RequerPermissao;
+import br.com.erp.api.entity.RegistroAuditoria.OperacaoAuditada;
 import br.com.erp.api.dto.*;
 import br.com.erp.api.exception.RequisicaoInvalidaException;
 import br.com.erp.api.service.RelatorioService;
@@ -9,7 +14,6 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
-import javax.annotation.security.RolesAllowed;
 import javax.inject.Inject;
 import javax.ws.rs.*;
 import javax.ws.rs.core.MediaType;
@@ -29,7 +33,8 @@ public class RelatorioResource {
 
     @GET
     @Path("/produtos-vendidos")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO", "VENDEDOR"})
+    @RequerPermissao(modulo = Modulo.RELATORIO_VENDAS, operacao = Operacao.VISUALIZAR)
+    @Auditar("Relatório de produtos vendidos")
     @Operation(summary = "Produtos vendidos no periodo")
     public Response produtosVendidos(@QueryParam("dataInicio") String dataInicio,
                                       @QueryParam("dataFim") String dataFim) {
@@ -39,8 +44,9 @@ public class RelatorioResource {
 
     @GET
     @Path("/produtos-vendidos/excel")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO", "VENDEDOR"})
     @Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @RequerPermissao(modulo = Modulo.RELATORIO_VENDAS, operacao = Operacao.VISUALIZAR)
+    @Auditar(value = "Exportar produtos vendidos em Excel", operacao = OperacaoAuditada.EXPORTAR)
     @Operation(summary = "Exportar produtos vendidos em Excel (diferencial)")
     public Response produtosVendidosExcel(@QueryParam("dataInicio") String dataInicio,
                                            @QueryParam("dataFim") String dataFim) {
@@ -59,8 +65,9 @@ public class RelatorioResource {
 
     @GET
     @Path("/produtos-vendidos/pdf")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO", "VENDEDOR"})
     @Produces("application/pdf")
+    @RequerPermissao(modulo = Modulo.RELATORIO_VENDAS, operacao = Operacao.VISUALIZAR)
+    @Auditar(value = "Exportar produtos vendidos em PDF", operacao = OperacaoAuditada.EXPORTAR)
     @Operation(summary = "Exportar produtos vendidos em PDF (diferencial)")
     public Response produtosVendidosPdf(@QueryParam("dataInicio") String dataInicio,
                                          @QueryParam("dataFim") String dataFim) {
@@ -79,7 +86,8 @@ public class RelatorioResource {
 
     @GET
     @Path("/clientes")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO", "VENDEDOR"})
+    @RequerPermissao(modulo = Modulo.RELATORIO_VENDAS, operacao = Operacao.VISUALIZAR)
+    @Auditar("Relatório de top clientes")
     @Operation(summary = "Top clientes por valor comprado no periodo")
     public Response topClientes(@QueryParam("dataInicio") String dataInicio,
                                  @QueryParam("dataFim") String dataFim,
@@ -90,7 +98,8 @@ public class RelatorioResource {
 
     @GET
     @Path("/top-clientes")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO", "VENDEDOR"})
+    @RequerPermissao(modulo = Modulo.RELATORIO_VENDAS, operacao = Operacao.VISUALIZAR)
+    @Auditar("Relatório de top clientes")
     @Operation(summary = "Alias de /relatorios/clientes")
     public Response topClientesAlias(@QueryParam("dataInicio") String dataInicio,
                                       @QueryParam("dataFim") String dataFim,
@@ -100,7 +109,8 @@ public class RelatorioResource {
 
     @GET
     @Path("/faturamento")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO"})
+    @RequerPermissao(modulo = Modulo.RELATORIO_FINANCEIRO, operacao = Operacao.VISUALIZAR)
+    @Auditar("Relatório de faturamento")
     @Operation(summary = "Faturamento total no periodo")
     public Response faturamento(@QueryParam("dataInicio") String dataInicio,
                                  @QueryParam("dataFim") String dataFim) {
@@ -110,7 +120,8 @@ public class RelatorioResource {
 
     @GET
     @Path("/fluxo-caixa")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO"})
+    @RequerPermissao(modulo = Modulo.RELATORIO_FINANCEIRO, operacao = Operacao.VISUALIZAR)
+    @Auditar("Relatório de fluxo de caixa")
     @Operation(summary = "Fluxo de caixa (entradas, saidas e saldo) no periodo")
     public Response fluxoCaixa(@QueryParam("dataInicio") String dataInicio,
                                 @QueryParam("dataFim") String dataFim) {
@@ -120,8 +131,9 @@ public class RelatorioResource {
 
     @GET
     @Path("/fluxo-caixa/pdf")
-    @RolesAllowed({"ADMINISTRADOR", "FINANCEIRO"})
     @Produces("application/pdf")
+    @RequerPermissao(modulo = Modulo.RELATORIO_FINANCEIRO, operacao = Operacao.VISUALIZAR)
+    @Auditar(value = "Exportar fluxo de caixa em PDF", operacao = OperacaoAuditada.EXPORTAR)
     @Operation(summary = "Exportar fluxo de caixa em PDF (diferencial)")
     public Response fluxoCaixaPdf(@QueryParam("dataInicio") String dataInicio,
                                    @QueryParam("dataFim") String dataFim) {
@@ -139,7 +151,8 @@ public class RelatorioResource {
 
     @GET
     @Path("/produtos-sem-estoque")
-    @RolesAllowed({"ADMINISTRADOR", "VENDEDOR"})
+    @RequerPermissao(modulo = Modulo.RELATORIO_ESTOQUE, operacao = Operacao.VISUALIZAR)
+    @Auditar("Relatório de produtos sem estoque")
     @Operation(summary = "Produtos sem estoque ou no/abaixo do estoque minimo")
     public Response produtosSemEstoque() {
         return Response.ok(relatorioService.produtosSemEstoque()).build();

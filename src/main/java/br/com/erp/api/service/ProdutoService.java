@@ -19,7 +19,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,6 +53,7 @@ public class ProdutoService {
     @Transactional
     public ProdutoDTO editar(Long id, ProdutoDTO dto) {
         Produto produto = buscarEntidadeOuFalhar(id);
+        UsuarioService.exigirVersao(dto.getVersao(), produto.getVersaoCadastro());
 
         if (!produto.getCodigo().equals(dto.getCodigo())) {
             produtoRepository.buscarPorCodigo(dto.getCodigo()).ifPresent(outro -> {
@@ -63,7 +63,13 @@ public class ProdutoService {
             });
         }
 
+        if (dto.getQuantidade() != null && !dto.getQuantidade().equals(produto.getQuantidade())) {
+            throw new RegraNegocioException("A quantidade em estoque nao e alterada pela edicao (atual: "
+                    + produto.getQuantidade() + "). Use a entrada ou a saida de estoque.");
+        }
+
         produtoMapper.copiarParaEntidade(dto, produto);
+        produto.registrarEdicaoCadastral();
         produto = produtoRepository.salvar(produto);
         return produtoMapper.paraDTO(produto);
     }
@@ -72,11 +78,11 @@ public class ProdutoService {
         return produtoMapper.paraDTO(buscarEntidadeOuFalhar(id));
     }
 
-    public PaginaRespostaDTO<ProdutoDTO> listarPaginado(String categoria, Boolean ativo, int pagina, int tamanho) {
-        List<ProdutoDTO> conteudo = produtoRepository.listarPaginado(categoria, ativo, pagina, tamanho).stream()
+    public PaginaRespostaDTO<ProdutoDTO> listarPaginado(String categoria, Boolean ativo, String busca, int pagina, int tamanho) {
+        List<ProdutoDTO> conteudo = produtoRepository.listarPaginado(categoria, ativo, busca, pagina, tamanho).stream()
                 .map(produtoMapper::paraDTO)
                 .toList();
-        long total = produtoRepository.contarTodos(categoria, ativo);
+        long total = produtoRepository.contarTodos(categoria, ativo, busca);
         return new PaginaRespostaDTO<>(conteudo, pagina, tamanho, total);
     }
 
@@ -87,6 +93,9 @@ public class ProdutoService {
             throw new RegraNegocioException("Quantidade de entrada deve ser maior que zero");
         }
         Produto produto = buscarEntidadeOuFalhar(id);
+        if (quantidade > Integer.MAX_VALUE - produto.getQuantidade()) {
+            throw new RegraNegocioException("Quantidade de entrada excede o limite de estoque suportado");
+        }
         produto.setQuantidade(produto.getQuantidade() + quantidade);
         produto = produtoRepository.salvar(produto);
         return produtoMapper.paraDTO(produto);
@@ -132,35 +141,74 @@ public class ProdutoService {
     /**
      * Diferencial: upload de imagem do produto. Salva o arquivo no diretorio
      * configurado (UPLOAD_IMAGENS_DIR) com um nome unico e grava o caminho
-     * relativo no produto.
+     * no produto. Tamanho e tipo sao verificados pelo conteudo recebido, nunca
+     * pelos cabecalhos ou pelo nome informados pelo cliente.
      */
     @Transactional
-    public ProdutoDTO enviarImagem(Long id, InputStream conteudo, String nomeArquivoOriginal, long tamanhoBytes) {
-        if (tamanhoBytes > appSettings.tamanhoMaximoUploadBytes()) {
-            throw new RegraNegocioException("Imagem excede o tamanho maximo permitido de "
-                    + appSettings.tamanhoMaximoUploadBytes() + " bytes");
-        }
-
+    public ProdutoDTO enviarImagem(Long id, InputStream conteudo) {
         Produto produto = buscarEntidadeOuFalhar(id);
-
-        String extensao = "";
-        int idx = nomeArquivoOriginal != null ? nomeArquivoOriginal.lastIndexOf('.') : -1;
-        if (idx > -1) {
-            extensao = nomeArquivoOriginal.substring(idx);
-        }
-        String nomeArmazenado = "produto-" + id + "-" + UUID.randomUUID() + extensao;
+        long maximo = appSettings.tamanhoMaximoUploadBytes();
+        String imagemAnterior = produto.getImagemPath();
 
         try {
+            // le no maximo um byte alem do limite: basta para detectar o excesso sem consumir tudo
+            byte[] bytes = conteudo.readNBytes((int) Math.min(maximo + 1, Integer.MAX_VALUE));
+            if (bytes.length > maximo) {
+                throw new RegraNegocioException("Imagem excede o tamanho maximo permitido de " + maximo + " bytes");
+            }
+            String nomeArmazenado = "produto-" + id + "-" + UUID.randomUUID() + extensaoPeloConteudo(bytes);
+
             Path diretorio = Path.of(appSettings.diretorioUploadImagens());
             Files.createDirectories(diretorio);
             Path destino = diretorio.resolve(nomeArmazenado);
-            Files.copy(conteudo, destino, StandardCopyOption.REPLACE_EXISTING);
+            Files.write(destino, bytes);
             produto.setImagemPath(destino.toString());
+
+            produto = produtoRepository.salvar(produto);
+            if (imagemAnterior != null) {
+                // so apaga a antiga depois que o banco aceitou a troca (ex.: sem conflito de versao)
+                produtoRepository.sincronizar();
+                Files.deleteIfExists(Path.of(imagemAnterior));
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("Falha ao salvar imagem do produto", e);
         }
 
-        produto = produtoRepository.salvar(produto);
         return produtoMapper.paraDTO(produto);
+    }
+
+    /** Arquivo da imagem enviada para o produto. O caminho e sempre o gerado no upload. */
+    public Path localizarImagem(Long id) {
+        String caminho = buscarEntidadeOuFalhar(id).getImagemPath();
+        if (caminho == null || !Files.isRegularFile(Path.of(caminho))) {
+            throw new RecursoNaoEncontradoException("Produto sem imagem: id " + id);
+        }
+        return Path.of(caminho);
+    }
+
+    /** Identifica PNG, JPEG ou WEBP pela assinatura do arquivo ("magic bytes"). */
+    private String extensaoPeloConteudo(byte[] b) {
+        if (temAssinatura(b, 0, 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n')) {
+            return ".png";
+        }
+        if (temAssinatura(b, 0, 0xFF, 0xD8, 0xFF)) {
+            return ".jpg";
+        }
+        if (temAssinatura(b, 0, 'R', 'I', 'F', 'F') && temAssinatura(b, 8, 'W', 'E', 'B', 'P')) {
+            return ".webp";
+        }
+        throw new RegraNegocioException("Arquivo nao e uma imagem PNG, JPEG ou WEBP valida");
+    }
+
+    private boolean temAssinatura(byte[] conteudo, int inicio, int... assinatura) {
+        if (conteudo.length < inicio + assinatura.length) {
+            return false;
+        }
+        for (int i = 0; i < assinatura.length; i++) {
+            if ((conteudo[inicio + i] & 0xFF) != assinatura[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 }

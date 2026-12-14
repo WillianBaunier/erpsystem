@@ -25,6 +25,11 @@ public class ClienteRepository {
         return em.merge(cliente);
     }
 
+    /** Envia as alteracoes pendentes ao banco, o que tambem atualiza a versao da entidade. */
+    public void sincronizar() {
+        em.flush();
+    }
+
     public Optional<Cliente> buscarPorId(Long id) {
         return Optional.ofNullable(em.find(Cliente.class, id));
     }
@@ -43,7 +48,7 @@ public class ClienteRepository {
 
     public List<Cliente> buscarPorNome(String nome, int pagina, int tamanho) {
         return em.createQuery(
-                        "SELECT c FROM Cliente c WHERE UPPER(c.nome) LIKE UPPER(:nome) ORDER BY c.nome",
+                        "SELECT c FROM Cliente c WHERE UPPER(c.nome) LIKE UPPER(:nome) ORDER BY c.nome, c.id",
                         Cliente.class)
                 .setParameter("nome", "%" + nome + "%")
                 .setFirstResult(pagina * tamanho)
@@ -58,24 +63,37 @@ public class ClienteRepository {
                 .getSingleResult();
     }
 
-    public List<Cliente> listarPaginado(Cliente.StatusCliente status, int pagina, int tamanho) {
-        TypedQuery<Cliente> query;
-        if (status != null) {
-            query = em.createQuery(
-                    "SELECT c FROM Cliente c WHERE c.status = :status ORDER BY c.nome", Cliente.class);
-            query.setParameter("status", status);
-        } else {
-            query = em.createQuery("SELECT c FROM Cliente c ORDER BY c.nome", Cliente.class);
-        }
-        return query.setFirstResult(pagina * tamanho).setMaxResults(tamanho).getResultList();
+    /**
+     * @param status situacao (opcional)
+     * @param busca  trecho do nome, do documento ou do e-mail (opcional)
+     */
+    public List<Cliente> listarPaginado(Cliente.StatusCliente status, String busca, int pagina, int tamanho) {
+        return filtrar("SELECT c FROM Cliente c", " ORDER BY c.nome, c.id", status, busca, Cliente.class)
+                .setFirstResult(pagina * tamanho).setMaxResults(tamanho).getResultList();
     }
 
-    public long contarTodos(Cliente.StatusCliente status) {
+    public long contarTodos(Cliente.StatusCliente status, String busca) {
+        return filtrar("SELECT COUNT(c) FROM Cliente c", "", status, busca, Long.class).getSingleResult();
+    }
+
+    private <T> TypedQuery<T> filtrar(String selecao, String ordenacao, Cliente.StatusCliente status, String busca,
+                                      Class<T> resultado) {
+        StringBuilder jpql = new StringBuilder(selecao).append(" WHERE 1=1");
+        boolean comBusca = busca != null && !busca.isBlank();
         if (status != null) {
-            return em.createQuery("SELECT COUNT(c) FROM Cliente c WHERE c.status = :status", Long.class)
-                    .setParameter("status", status)
-                    .getSingleResult();
+            jpql.append(" AND c.status = :status");
         }
-        return em.createQuery("SELECT COUNT(c) FROM Cliente c", Long.class).getSingleResult();
+        if (comBusca) {
+            jpql.append(" AND (LOWER(c.nome) LIKE LOWER(:busca) ESCAPE '!' OR c.cpfCnpj LIKE :busca ESCAPE '!'"
+                    + " OR LOWER(c.email) LIKE LOWER(:busca) ESCAPE '!')");
+        }
+        TypedQuery<T> query = em.createQuery(jpql.append(ordenacao).toString(), resultado);
+        if (status != null) {
+            query.setParameter("status", status);
+        }
+        if (comBusca) {
+            query.setParameter("busca", Buscas.contendo(busca));
+        }
+        return query;
     }
 }

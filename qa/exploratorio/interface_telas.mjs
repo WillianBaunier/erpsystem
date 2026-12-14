@@ -1,0 +1,19 @@
+// Percorre todas as telas em 3 tamanhos: capturas, rodape, rolagem horizontal, XSS, contraste e rotulos.
+import { abrir, api, console_, falhas, foto, ir, nav, ok } from './interface_base.mjs';
+const cli = (await api('GET', '/clientes?busca=onerror', 'admin')).c.conteudo[0].id, pro = (await api('GET', '/produtos?busca=script', 'admin')).c.conteudo[0].id;
+const lista = (await api('GET', '/pedidos?tamanho=100', 'admin')).c.conteudo; const ped = lista.find((x) => x.status === 'ABERTO').numero, fim = lista.find((x) => x.status === 'FINALIZADO').numero;
+const rotas = { dashboard: '/', auditoria: '/auditoria', usuarios: '/usuarios', usuario: '/usuarios/2', 'usuario-admin': '/usuarios/1', 'usuario-novo': '/usuarios/novo', perfis: '/perfis', perfil: '/perfis/2', 'perfil-novo': '/perfis/novo', clientes: '/clientes', cliente: `/clientes/${cli}`, 'cliente-novo': '/clientes/novo', produtos: '/produtos', produto: `/produtos/${pro}`, 'produto-novo': '/produtos/novo', pedidos: '/pedidos', 'pedido-novo': `/pedidos/novo?cliente=${cli}`, pedido: `/pedidos/${ped}`, 'pedido-fim': `/pedidos/${fim}`, receber: '/financeiro', pagar: '/financeiro?aba=pagar', 'rel-vendas': '/relatorios', 'rel-caixa': '/relatorios?aba=caixa', conta: '/minha-conta', inexistente: '/nada', vazio: '/clientes?busca=zzzzqq', 'dash-vazio': '/?dataInicio=2020-01-01&dataFim=2020-01-31' };
+const contraste = () => { // razao WCAG dos textos visiveis sobre o primeiro fundo opaco
+  const L = (c) => { const v = c.map((x) => (x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, rgb = (s) => s.match(/[\d.]+/g).map(Number); const ruins = new Set();
+  for (const e of document.querySelectorAll('body *')) { if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !e.checkVisibility() || e.closest('.so-leitor,[disabled],svg')) continue; let f = e, b; while (f) { b = rgb(getComputedStyle(f).backgroundColor); if (b[3] === undefined || b[3] === 1) break; f = f.parentElement; } if (!f) b = [255, 255, 255]; const s = getComputedStyle(e), a = L(rgb(s.color).slice(0, 3)), c = L(b.slice(0, 3)), r = (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05), g = parseFloat(s.fontSize) >= 24; if (r < (g ? 3 : 4.5)) ruins.add(`${r.toFixed(2)} "${e.textContent.trim().slice(0, 25)}" ${s.color}/${b}`); }
+  const semNome = [...document.querySelectorAll('button,a,input,select')].filter((e) => e.checkVisibility() && !(e.getAttribute('aria-label') || e.textContent.trim() || e.labels?.length || e.title)).map((e) => e.outerHTML.slice(0, 80));
+  return { ruins: [...ruins], semNome, sobra: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, xss: window.__xss, rodape: [...document.querySelectorAll('footer')].some((x) => x.textContent.includes('Made by Willian')) };
+};
+const vistos = new Set();
+for (const [t, o] of Object.entries({ desktop: {}, tablet: { w: 820, h: 1180, celular: true }, celular: { w: 375, h: 740, celular: true } })) {
+  const l = await abrir(null, o); await ir(l, '/'); await foto(l, `${t}-login`); let r = await l.evaluate(contraste); ok(r.rodape && r.sobra <= 0 && !r.ruins.length && !r.semNome.length, `${t} login`, JSON.stringify(r)); await l.context().close();
+  const p = await abrir('admin', o);
+  for (const [n, c] of Object.entries(rotas)) { await ir(p, c); await foto(p, `${t}-${n}`); r = await p.evaluate(contraste); const novos = r.ruins.filter((x) => !vistos.has(x)); novos.forEach((x) => vistos.add(x)); ok(r.rodape && r.sobra <= 0 && !r.xss && r.h1 === 1 && !r.semNome.length && !novos.length, `${t} ${n}`, JSON.stringify({ ...r, ruins: novos })); }
+  await p.context().close();
+}
+console.log('console:', [...new Set(console_)].join('\n') || 'limpo', '\nFALHAS', falhas); await nav.close();

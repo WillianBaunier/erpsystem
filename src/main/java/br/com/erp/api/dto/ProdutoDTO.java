@@ -1,11 +1,17 @@
 package br.com.erp.api.dto;
 
+import javax.validation.constraints.Digits;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import javax.validation.constraints.*;
+import javax.validation.groups.Default;
 import java.math.BigDecimal;
 
 public class ProdutoDTO {
+
+    /** Validacoes exigidas somente no cadastro. */
+    public interface Cadastro extends Default {
+    }
 
     @Schema(readOnly = true)
     private Long id;
@@ -23,9 +29,11 @@ public class ProdutoDTO {
 
     @NotNull(message = "preco e obrigatorio")
     @DecimalMin(value = "0.01", message = "preco deve ser maior que zero")
+    @Digits(integer = 10, fraction = 2, message = "preco deve ter no maximo 2 casas decimais")
     private BigDecimal preco;
 
-    @NotNull(message = "quantidade e obrigatoria")
+    @Schema(description = "Estoque. Obrigatoria no cadastro; opcional na edicao, que nao altera o estoque")
+    @NotNull(message = "quantidade e obrigatoria", groups = Cadastro.class)
     @Min(value = 0, message = "quantidade nao pode ser negativa")
     private Integer quantidade;
 
@@ -40,6 +48,13 @@ public class ProdutoDTO {
 
     @Schema(readOnly = true, description = "Indica se a quantidade em estoque esta no ou abaixo do minimo configurado")
     private Boolean estoqueBaixo;
+
+    @Schema(readOnly = true, description = "Endereco da imagem do produto, quando houver")
+    private String imagemUrl;
+
+    @Schema(description = "Versao dos dados cadastrais, obtida na consulta. Na edicao, se informada e "
+            + "desatualizada, a API responde 409; se omitida, a conferencia nao e feita")
+    private Long versao;
 
     public Long getId() {
         return id;
@@ -119,5 +134,21 @@ public class ProdutoDTO {
 
     public void setEstoqueBaixo(Boolean estoqueBaixo) {
         this.estoqueBaixo = estoqueBaixo;
+    }
+
+    public String getImagemUrl() {
+        return imagemUrl;
+    }
+
+    public void setImagemUrl(String imagemUrl) {
+        this.imagemUrl = imagemUrl;
+    }
+
+    public Long getVersao() {
+        return versao;
+    }
+
+    public void setVersao(Long versao) {
+        this.versao = versao;
     }
 }

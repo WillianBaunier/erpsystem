@@ -65,6 +65,17 @@ public class Financeiro {
         }
     }
 
+    /**
+     * Status exibido ao usuario: lancamento em aberto com vencimento passado conta como ATRASADO.
+     * E calculado na consulta; no banco continua PENDENTE (e pode ser pago normalmente).
+     */
+    public StatusFinanceiro statusEm(LocalDate data) {
+        if (status == StatusFinanceiro.PENDENTE && vencimento != null && vencimento.isBefore(data)) {
+            return StatusFinanceiro.ATRASADO;
+        }
+        return status;
+    }
+
     public enum TipoFinanceiro {
         A_RECEBER, A_PAGAR
     }

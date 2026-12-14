@@ -1,5 +1,6 @@
 package br.com.erp.api.service;
 
+import br.com.erp.api.util.Datas;
 import br.com.erp.api.config.AppSettings;
 import br.com.erp.api.dto.FinanceiroDTO;
 import br.com.erp.api.dto.PaginaRespostaDTO;
@@ -49,6 +50,7 @@ public class FinanceiroService {
         if (dto.getFornecedor() == null || dto.getFornecedor().isBlank()) {
             throw new RegraNegocioException("fornecedor e obrigatorio para uma conta a pagar");
         }
+        Datas.exigirPlausivel(dto.getVencimento(), "vencimento");
         Financeiro financeiro = new Financeiro();
         financeiro.setTipo(Financeiro.TipoFinanceiro.A_PAGAR);
         financeiro.setFornecedor(dto.getFornecedor());
@@ -74,14 +76,17 @@ public class FinanceiroService {
         return financeiroMapper.paraDTO(financeiro);
     }
 
+    @Transactional
     public FinanceiroDTO buscarPorId(Long id) {
         return financeiroMapper.paraDTO(buscarEntidadeOuFalhar(id));
     }
 
+    @Transactional
     public PaginaRespostaDTO<FinanceiroDTO> listarContasReceber(Financeiro.StatusFinanceiro status, int pagina, int tamanho) {
         return listar(Financeiro.TipoFinanceiro.A_RECEBER, status, pagina, tamanho);
     }
 
+    @Transactional
     public PaginaRespostaDTO<FinanceiroDTO> listarContasPagar(Financeiro.StatusFinanceiro status, int pagina, int tamanho) {
         return listar(Financeiro.TipoFinanceiro.A_PAGAR, status, pagina, tamanho);
     }

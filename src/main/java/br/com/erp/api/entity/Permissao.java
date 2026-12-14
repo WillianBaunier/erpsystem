@@ -1,48 +1,71 @@
 package br.com.erp.api.entity;
 
-import javax.persistence.*;
+import br.com.erp.api.exception.RequisicaoInvalidaException;
+import br.com.erp.api.security.Modulo;
+import br.com.erp.api.security.Operacao;
 
-/**
- * Perfis de acesso do sistema. O nome (ver {@link Perfil}) e usado como
- * "role" no token JWT e verificado pelo AutorizacaoFilter contra as
- * anotacoes @RolesAllowed dos endpoints.
- */
-@Entity
-@Table(name = "permissao", uniqueConstraints = @UniqueConstraint(name = "uk_permissao_nome", columnNames = "nome"))
+import javax.persistence.*;
+import java.util.Objects;
+
+/** Permissao de executar uma operacao em um modulo, concedida a um perfil ou diretamente a um usuario. */
+@Embeddable
 public class Permissao {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    private Modulo modulo;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
-    private Perfil nome;
+    @Column(nullable = false, length = 20)
+    private Operacao operacao;
 
-    public enum Perfil {
-        ADMINISTRADOR, VENDEDOR, FINANCEIRO
+    protected Permissao() {
     }
 
-    public Permissao() {
+    public Permissao(Modulo modulo, Operacao operacao) {
+        this.modulo = modulo;
+        this.operacao = operacao;
     }
 
-    public Permissao(Perfil nome) {
-        this.nome = nome;
+    /** Formato textual usado na API: MODULO:OPERACAO. */
+    public static String chave(Modulo modulo, Operacao operacao) {
+        return modulo.name() + ":" + operacao.name();
     }
 
-    public Long getId() {
-        return id;
+    /** @throws RequisicaoInvalidaException se o texto nao corresponder a uma permissao do catalogo */
+    public static Permissao deChave(String chave) {
+        try {
+            String[] partes = chave.split(":", 2);
+            Modulo modulo = Modulo.valueOf(partes[0]);
+            Operacao operacao = Operacao.valueOf(partes[1]);
+            if (modulo.permite(operacao)) {
+                return new Permissao(modulo, operacao);
+            }
+        } catch (RuntimeException e) {
+            // texto nulo, sem ":" ou fora dos enums: tratado abaixo
+        }
+        throw new RequisicaoInvalidaException("Permissão inexistente: " + chave);
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public String chave() {
+        return chave(modulo, operacao);
     }
 
-    public Perfil getNome() {
-        return nome;
+    public Modulo getModulo() {
+        return modulo;
     }
 
-    public void setNome(Perfil nome) {
-        this.nome = nome;
+    public Operacao getOperacao() {
+        return operacao;
+    }
+
+    @Override
+    public boolean equals(Object outro) {
+        return outro instanceof Permissao p && p.modulo == modulo && p.operacao == operacao;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(modulo, operacao);
     }
 }

@@ -1,5 +1,7 @@
 package br.com.erp.api.dto;
 
+import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Digits;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import javax.validation.constraints.Min;
@@ -22,8 +24,12 @@ public class ItemPedidoDTO {
     private Integer quantidade;
 
     /** Opcional: se nao informado, o Service usa o preco atual do produto. */
+    @DecimalMin(value = "0.01", message = "valorUnitario deve ser maior que zero")
+    @Digits(integer = 10, fraction = 2, message = "valorUnitario deve ter no maximo 2 casas decimais")
     private BigDecimal valorUnitario;
 
+    @DecimalMin(value = "0.00", message = "desconto nao pode ser negativo")
+    @Digits(integer = 10, fraction = 2, message = "desconto deve ter no maximo 2 casas decimais")
     private BigDecimal desconto = BigDecimal.ZERO;
 
     @Schema(readOnly = true)

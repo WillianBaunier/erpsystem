@@ -1,5 +1,7 @@
 package br.com.erp.api.dto;
 
+import javax.validation.constraints.Digits;
+import javax.validation.constraints.Size;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import javax.validation.constraints.DecimalMin;
@@ -27,10 +29,12 @@ public class FinanceiroDTO {
     private Long pedidoNumero;
 
     /** Obrigatorio apenas para lancamentos de Contas a Pagar (POST /financeiro/contas-pagar). */
+    @Size(max = 150)
     private String fornecedor;
 
     @NotNull(message = "valor e obrigatorio")
     @DecimalMin(value = "0.01", message = "valor deve ser maior que zero")
+    @Digits(integer = 10, fraction = 2, message = "valor deve ter no maximo 2 casas decimais")
     private BigDecimal valor;
 
     @NotNull(message = "vencimento e obrigatorio")

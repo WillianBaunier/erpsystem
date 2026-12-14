@@ -9,15 +9,24 @@ public class LoginResponseDTO {
     private long expiraEmSegundos;
     private String nome;
     private Set<String> perfis;
+    private Long id;
+    private String login;
+
+    /** Permissoes efetivas, no formato MODULO:OPERACAO. */
+    private Set<String> permissoes;
 
     public LoginResponseDTO() {
     }
 
-    public LoginResponseDTO(String token, long expiraEmSegundos, String nome, Set<String> perfis) {
+    public LoginResponseDTO(String token, long expiraEmSegundos, String nome, Set<String> perfis,
+                            Long id, String login, Set<String> permissoes) {
         this.token = token;
         this.expiraEmSegundos = expiraEmSegundos;
         this.nome = nome;
         this.perfis = perfis;
+        this.id = id;
+        this.login = login;
+        this.permissoes = permissoes;
     }
 
     public String getToken() {
@@ -38,5 +47,17 @@ public class LoginResponseDTO {
 
     public Set<String> getPerfis() {
         return perfis;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getLogin() {
+        return login;
+    }
+
+    public Set<String> getPermissoes() {
+        return permissoes;
     }
 }

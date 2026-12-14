@@ -31,6 +31,12 @@ services:
 
       UPLOAD_IMAGENS_DIR: /opt/erp/uploads/produtos
       UPLOAD_IMAGENS_TAMANHO_MAXIMO_BYTES: ${UPLOAD_IMAGENS_TAMANHO_MAXIMO_BYTES:-2097152}
+
+      # fuso das datas gravadas e dos totais por dia
+      TZ: ${TZ:-America/Sao_Paulo}
+      # redes das quais o X-Real-IP e aceito (o Nginx, na rede interna do Docker)
+      PROXIES_CONFIAVEIS: ${PROXIES_CONFIAVEIS:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}
+      AUDITORIA_INTERVALO_CONSULTAS_SEGUNDOS: ${AUDITORIA_INTERVALO_CONSULTAS_SEGUNDOS:-300}
     volumes:
       - uploads-produtos:/opt/erp/uploads/produtos
     depends_on:
@@ -40,7 +46,9 @@ services:
       - erp-net
 
   nginx:
-    image: nginx:1.27-alpine
+    # Nginx com a interface web ja compilada
+    build:
+      context: ./frontend
     container_name: erp-nginx
     restart: unless-stopped
     ports:

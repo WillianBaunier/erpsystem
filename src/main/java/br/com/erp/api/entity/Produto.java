@@ -43,6 +43,21 @@ public class Produto {
     @Column(name = "versao")
     private Long versao;
 
+    /**
+     * Conta somente as edicoes dos dados cadastrais. A "versao" acima tambem muda a cada venda ou
+     * movimentacao de estoque, o que faria a edicao acusar conflito sem ninguem ter mexido no cadastro.
+     */
+    @Column(name = "versao_cadastro", nullable = false)
+    private long versaoCadastro;
+
+    public void registrarEdicaoCadastral() {
+        versaoCadastro++;
+    }
+
+    public Long getVersaoCadastro() {
+        return versaoCadastro;
+    }
+
     public boolean estoqueBaixo() {
         return quantidade != null && estoqueMinimo != null && quantidade <= estoqueMinimo;
     }

@@ -144,4 +144,8 @@ public class Cliente {
     public boolean isAtivo() {
         return status == StatusCliente.ATIVO;
     }
+
+    public Long getVersao() {
+        return versao;
+    }
 }

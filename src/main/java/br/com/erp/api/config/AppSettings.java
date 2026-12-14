@@ -50,6 +50,19 @@ public class AppSettings {
         return Long.parseLong(env("UPLOAD_IMAGENS_TAMANHO_MAXIMO_BYTES", "2097152")); // 2MB
     }
 
+    /**
+     * Enderecos ou blocos CIDR dos proxies cujo cabecalho X-Real-IP e aceito, separados por virgula.
+     * Vazio: nenhum, e o IP auditado e o da propria conexao.
+     */
+    public String proxiesConfiaveis() {
+        return env("PROXIES_CONFIAVEIS", "");
+    }
+
+    /** Intervalo minimo entre dois registros de auditoria da mesma consulta pelo mesmo usuario (0 = todas). */
+    public long auditoriaIntervaloConsultasSegundos() {
+        return Long.parseLong(env("AUDITORIA_INTERVALO_CONSULTAS_SEGUNDOS", "300"));
+    }
+
     private String env(String chave, String padrao) {
         String valor = System.getenv(chave);
         return (valor == null || valor.isBlank()) ? padrao : valor;

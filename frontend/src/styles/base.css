@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light;
+  --fundo: #f3f5f8;
+  --superficie: #ffffff;
+  --superficie-2: #f7f9fb;
+  --tinta: #172231;
+  --tinta-2: #526072;
+  --linha: #dde3ea;
+  --linha-forte: #8593a3;
+  --primaria: #1f5fae;
+  --primaria-escura: #174a89;
+  --primaria-clara: #e8f0fa;
+  --menu: #14253b;
+  --menu-ativo: #24405f;
+  --menu-texto: #c6d2e0;
+  --sucesso: #176b3a;
+  --sucesso-claro: #e3f4ea;
+  --aviso: #825300;
+  --aviso-claro: #fdf1d8;
+  --perigo: #b42332;
+  --perigo-claro: #fdeaec;
+  --raio: 10px;
+  --sombra: 0 1px 2px rgb(20 37 59 / 6%);
+  --sombra-alta: 0 12px 32px rgb(20 37 59 / 22%);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--tinta);
+  background: var(--fundo);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+h1, h2, h3, p, dl, dd, figure, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+h1 { font-size: 1.6rem; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { font-size: 1.07rem; line-height: 1.35; }
+a { color: var(--primaria); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #79aef0; outline-offset: 2px; }
+main:focus { outline: none; }
+.icone { flex: none; display: block; }
+.so-leitor {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.rolagem { overflow-x: auto; }
+.secundario { color: var(--tinta-2); }
+.pequeno { font-size: 0.87rem; }
+.quebra { overflow-wrap: anywhere; }
+.giro {
+  width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent;
+  animation: girar 0.8s linear infinite;
+}
+.giro-grande { width: 30px; height: 30px; border-width: 3px; color: var(--primaria); }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .giro { animation-duration: 3s; }
+}

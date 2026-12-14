@@ -23,6 +23,7 @@ public class ClienteDTO {
 
     @NotBlank(message = "email e obrigatorio")
     @Email(message = "email invalido")
+    @Size(max = 150)
     private String email;
 
     @Size(max = 200)
@@ -42,6 +43,10 @@ public class ClienteDTO {
 
     @Schema(readOnly = true)
     private LocalDateTime dataCadastro;
+
+    @Schema(description = "Versao dos dados cadastrais, obtida na consulta. Na edicao, se informada e "
+            + "desatualizada, a API responde 409; se omitida, a conferencia nao e feita")
+    private Long versao;
 
     public Long getId() {
         return id;
@@ -129,5 +134,13 @@ public class ClienteDTO {
 
     public void setDataCadastro(LocalDateTime dataCadastro) {
         this.dataCadastro = dataCadastro;
+    }
+
+    public Long getVersao() {
+        return versao;
+    }
+
+    public void setVersao(Long versao) {
+        this.versao = versao;
     }
 }

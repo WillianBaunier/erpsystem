@@ -23,6 +23,10 @@ public class ProdutoMapper {
         dto.setFornecedor(p.getFornecedor());
         dto.setAtivo(p.getAtivo());
         dto.setEstoqueBaixo(p.estoqueBaixo());
+        dto.setVersao(p.getVersaoCadastro());
+        if (p.getImagemPath() != null) {
+            dto.setImagemUrl("/api/produtos/" + p.getId() + "/imagem");
+        }
         return dto;
     }
 

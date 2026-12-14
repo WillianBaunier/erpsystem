@@ -3,6 +3,7 @@ package br.com.erp.api.security;
 import br.com.erp.api.config.AppSettings;
 import br.com.erp.api.exception.TokenInvalidoException;
 
+import javax.annotation.PostConstruct;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import javax.enterprise.context.ApplicationScoped;
@@ -10,11 +11,18 @@ import javax.inject.Inject;
 
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -23,7 +31,10 @@ import java.util.stream.Stream;
  * externas. Gera e valida tokens contendo os claims:
  *   sub  -> login do usuario
  *   nome -> nome de exibicao
- *   perfis -> lista de perfis (roles), separados por virgula
+ *   perfis -> perfis no momento da emissao, separados por virgula (informativo: a autorizacao
+ *             usa os perfis e permissoes lidos do banco a cada requisicao)
+ *   ver  -> versao dos tokens do usuario; muda quando a senha e trocada ou o usuario e desativado
+ *   jti  -> identificador unico, para que dois logins no mesmo segundo gerem tokens diferentes
  *   iat  -> emitido em (epoch seconds)
  *   exp  -> expira em (epoch seconds)
  *
@@ -36,10 +47,31 @@ public class JwtUtil {
 
     private static final String ALGORITMO = "HmacSHA256";
 
+    /** Minimo recomendado para HS256 (RFC 7518, secao 3.2). */
+    private static final int TAMANHO_MINIMO_SEGREDO_BYTES = 32;
+
+    private static final Logger LOGGER = Logger.getLogger(JwtUtil.class.getName());
+
+    /** Par "chave":"texto" ou "chave":numero, respeitando aspas e escapes. */
+    private static final Pattern CLAIM = Pattern.compile(
+            "\"((?:[^\"\\\\]|\\\\.)*+)\"\\s*:\\s*(?:\"((?:[^\"\\\\]|\\\\.)*+)\"|(-?\\d+))");
+
     @Inject
     private AppSettings appSettings;
 
+    @PostConstruct
+    void avisarSegredoFraco() {
+        if (appSettings.jwtSecret().getBytes(StandardCharsets.UTF_8).length < TAMANHO_MINIMO_SEGREDO_BYTES) {
+            LOGGER.warning("JWT_SECRET ausente ou com menos de " + TAMANHO_MINIMO_SEGREDO_BYTES
+                    + " bytes: tokens podem ser forjados por forca bruta. Configure um segredo aleatorio longo.");
+        }
+    }
+
     public String gerarToken(String login, String nome, Set<String> perfis) {
+        return gerarToken(login, nome, perfis, 0);
+    }
+
+    public String gerarToken(String login, String nome, Set<String> perfis, int versaoToken) {
         long agora = System.currentTimeMillis() / 1000;
         long expiracao = agora + appSettings.jwtExpiracaoSegundos();
 
@@ -50,6 +82,8 @@ public class JwtUtil {
                 + "\"sub\":\"" + escaparJson(login) + "\","
                 + "\"nome\":\"" + escaparJson(nome) + "\","
                 + "\"perfis\":\"" + escaparJson(perfisConcat) + "\","
+                + "\"jti\":\"" + UUID.randomUUID() + "\","
+                + "\"ver\":" + versaoToken + ","
                 + "\"iat\":" + agora + ","
                 + "\"exp\":" + expiracao
                 + "}";
@@ -93,7 +127,19 @@ public class JwtUtil {
                 ? Set.of()
                 : Stream.of(perfisConcat.split(",")).collect(Collectors.toSet());
 
-        return new ClaimsToken(login, nome, perfis);
+        // tokens emitidos antes da existencia deste claim equivalem a versao inicial
+        int versaoToken = Integer.parseInt(claims.getOrDefault("ver", "0"));
+        return new ClaimsToken(login, nome, perfis, versaoToken, Instant.ofEpochSecond(exp));
+    }
+
+    /** Resumo SHA-256 do token: permite registrar sua revogacao sem guardar o token. */
+    public String hash(String token) {
+        try {
+            byte[] resumo = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(resumo);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponivel", e);
+        }
     }
 
     private String assinar(String dados, String segredo) {
@@ -118,20 +164,16 @@ public class JwtUtil {
     /** Parser minimalista para um JSON "flat" (sem objetos/arrays aninhados), suficiente para os claims acima. */
     private Map<String, String> parseJsonPlano(String json) {
         Map<String, String> resultado = new LinkedHashMap<>();
-        String conteudo = json.trim();
-        if (conteudo.startsWith("{")) {
-            conteudo = conteudo.substring(1, conteudo.length() - 1);
-        }
-        for (String par : conteudo.split(",")) {
-            int idx = par.indexOf(':');
-            if (idx < 0) {
-                continue;
-            }
-            String chave = par.substring(0, idx).trim().replaceAll("^\"|\"$", "");
-            String valor = par.substring(idx + 1).trim().replaceAll("^\"|\"$", "");
-            resultado.put(chave, valor);
+        Matcher par = CLAIM.matcher(json);
+        while (par.find()) {
+            String valor = par.group(2) != null ? desescaparJson(par.group(2)) : par.group(3);
+            resultado.put(desescaparJson(par.group(1)), valor);
         }
         return resultado;
+    }
+
+    private String desescaparJson(String valor) {
+        return valor.replaceAll("\\\\(.)", "$1");
     }
 
     private boolean constantTimeEquals(String a, String b) {
@@ -150,11 +192,23 @@ public class JwtUtil {
         private final String login;
         private final String nome;
         private final Set<String> perfis;
+        private final int versaoToken;
+        private final Instant expiraEm;
 
-        public ClaimsToken(String login, String nome, Set<String> perfis) {
+        public ClaimsToken(String login, String nome, Set<String> perfis, int versaoToken, Instant expiraEm) {
             this.login = login;
             this.nome = nome;
             this.perfis = perfis;
+            this.versaoToken = versaoToken;
+            this.expiraEm = expiraEm;
+        }
+
+        public int getVersaoToken() {
+            return versaoToken;
+        }
+
+        public Instant getExpiraEm() {
+            return expiraEm;
         }
 
         public String getLogin() {

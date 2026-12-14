@@ -27,13 +27,12 @@ RUN /opt/jboss/wildfly/bin/jboss-cli.sh --file=/opt/jboss/configure-datasource.c
 COPY --from=build /build/target/erp-simplificado.war /opt/jboss/wildfly/standalone/deployments/
 
 RUN mkdir -p /opt/erp/uploads/produtos && \
-    chown -R jboss:jboss /opt/jboss/wildfly/standalone/deployments \
+    chown -R jboss:jboss /opt/jboss/wildfly/standalone \
     /opt/jboss/wildfly/drivers \
-    /opt/jboss/wildfly/standalone/configuration \
     /opt/erp
 
 USER jboss
 
-EXPOSE 8080 9990
+EXPOSE 8080
 
-CMD ["/opt/jboss/wildfly/bin/standalone.sh", "-b", "0.0.0.0", "-bmanagement", "0.0.0.0", "-c", "standalone-full.xml"]
+CMD ["/opt/jboss/wildfly/bin/standalone.sh", "-b", "0.0.0.0", "-c", "standalone-full.xml"]

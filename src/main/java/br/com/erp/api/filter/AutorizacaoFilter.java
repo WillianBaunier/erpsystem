@@ -1,26 +1,29 @@
 package br.com.erp.api.filter;
 
 import br.com.erp.api.exception.AcessoNegadoException;
+import br.com.erp.api.security.JwtSecurityContext;
+import br.com.erp.api.security.RequerPermissao;
+import br.com.erp.api.security.SomenteAutenticado;
+import br.com.erp.api.security.UsuarioAutenticado;
 
 import javax.annotation.Priority;
-import javax.annotation.security.DenyAll;
 import javax.annotation.security.PermitAll;
-import javax.annotation.security.RolesAllowed;
 import javax.ws.rs.Priorities;
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerRequestFilter;
 import javax.ws.rs.container.ResourceInfo;
 import javax.ws.rs.core.Context;
-import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.ext.Provider;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 
 /**
- * Aplica as anotacoes @RolesAllowed / @PermitAll / @DenyAll
- * (javax.annotation.security) sobre os metodos de Resource, usando o
- * SecurityContext instalado pelo AutenticacaoFilter.
+ * Aplica @RequerPermissao (modulo x operacao), @SomenteAutenticado e @PermitAll aos endpoints, usando
+ * as permissoes atuais do usuario carregadas pelo AutenticacaoFilter.
+ *
+ * Nega por padrao: um endpoint sem nenhuma dessas anotacoes nao e acessivel por ninguem, para que o
+ * esquecimento apareca como 403 e nao como brecha.
  *
  * Executa DEPOIS da autenticacao (prioridade AUTHORIZATION = 2000).
  */
@@ -37,42 +40,20 @@ public class AutorizacaoFilter implements ContainerRequestFilter {
         if (metodo == null) {
             return;
         }
-
-        if (temAnotacao(metodo, DenyAll.class)) {
-            throw new AcessoNegadoException("Operacao nao permitida");
+        if (!autorizado(metodo, JwtSecurityContext.usuarioDe(requestContext.getSecurityContext()))) {
+            throw new AcessoNegadoException("Você não tem permissão para esta operação");
         }
-
-        if (temAnotacao(metodo, PermitAll.class)) {
-            return;
-        }
-
-        RolesAllowed rolesAllowed = obterAnotacao(metodo, RolesAllowed.class);
-        if (rolesAllowed == null) {
-            // Nenhuma restricao explicita de perfil: basta estar autenticado
-            // (o AutenticacaoFilter ja garantiu isso ou o caminho e publico).
-            return;
-        }
-
-        SecurityContext securityContext = requestContext.getSecurityContext();
-        if (securityContext == null) {
-            throw new AcessoNegadoException("Autenticacao necessaria para acessar este recurso");
-        }
-
-        for (String perfil : rolesAllowed.value()) {
-            if (securityContext.isUserInRole(perfil)) {
-                return;
-            }
-        }
-        throw new AcessoNegadoException("Perfil de usuario nao autorizado para esta operacao");
     }
 
-    private boolean temAnotacao(Method metodo, Class<? extends Annotation> tipo) {
-        return metodo.isAnnotationPresent(tipo) || metodo.getDeclaringClass().isAnnotationPresent(tipo);
-    }
-
-    @SuppressWarnings("unchecked")
-    private <A extends Annotation> A obterAnotacao(Method metodo, Class<A> tipo) {
-        A anotacao = metodo.getAnnotation(tipo);
-        return anotacao != null ? anotacao : metodo.getDeclaringClass().getAnnotation(tipo);
+    static boolean autorizado(Method endpoint, UsuarioAutenticado usuario) {
+        if (endpoint.isAnnotationPresent(PermitAll.class)) {
+            return true;
+        }
+        if (usuario == null) {
+            return false;
+        }
+        return endpoint.isAnnotationPresent(SomenteAutenticado.class)
+                || Arrays.stream(endpoint.getAnnotationsByType(RequerPermissao.class))
+                .anyMatch(p -> usuario.pode(p.modulo(), p.operacao()));
     }
 }

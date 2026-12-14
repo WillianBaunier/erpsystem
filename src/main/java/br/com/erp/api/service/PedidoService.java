@@ -1,5 +1,7 @@
 package br.com.erp.api.service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import br.com.erp.api.dto.ItemPedidoDTO;
 import br.com.erp.api.dto.PaginaRespostaDTO;
 import br.com.erp.api.dto.PedidoDTO;
@@ -22,6 +24,9 @@ import java.util.Optional;
 
 @ApplicationScoped
 public class PedidoService {
+
+    /** Maior valor que cabe nas colunas NUMERIC(12,2). */
+    private static final BigDecimal VALOR_MAXIMO = new BigDecimal("9999999999.99");
 
     @Inject
     private PedidoRepository pedidoRepository;
@@ -56,7 +61,7 @@ public class PedidoService {
             for (ItemPedidoDTO itemDTO : dto.getItens()) {
                 adicionarItemNaEntidade(pedido, itemDTO);
             }
-            pedido.recalcularValorTotal();
+            recalcularTotal(pedido);
             pedido = pedidoRepository.salvar(pedido);
         }
 
@@ -67,9 +72,10 @@ public class PedidoService {
     public PedidoDTO adicionarItem(Long numeroPedido, ItemPedidoDTO itemDTO) {
         Pedido pedido = buscarEntidadeOuFalhar(numeroPedido);
         exigirStatus(pedido, Pedido.StatusPedido.ABERTO, "adicionar itens");
+        exigirClienteAtivo(pedido);
 
         adicionarItemNaEntidade(pedido, itemDTO);
-        pedido.recalcularValorTotal();
+        recalcularTotal(pedido);
         pedido = pedidoRepository.salvar(pedido);
 
         return pedidoMapper.paraDTO(pedido);
@@ -86,7 +92,7 @@ public class PedidoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Item nao encontrado no pedido: id " + itemId));
 
         pedido.removerItem(item);
-        pedido.recalcularValorTotal();
+        recalcularTotal(pedido);
         pedido = pedidoRepository.salvar(pedido);
 
         return pedidoMapper.paraDTO(pedido);
@@ -100,15 +106,19 @@ public class PedidoService {
     public PedidoDTO finalizar(Long numeroPedido) {
         Pedido pedido = buscarEntidadeOuFalhar(numeroPedido);
         exigirStatus(pedido, Pedido.StatusPedido.ABERTO, "finalizar");
+        exigirClienteAtivo(pedido);
 
         if (pedido.getItens().isEmpty()) {
             throw new RegraNegocioException("Pedido nao pode ser finalizado sem itens");
         }
 
         // 1) Baixa de estoque (lanca RegraNegocioException se algum item nao tiver estoque suficiente)
+        // Itens repetidos do mesmo produto sao somados, para a mensagem de erro mostrar o disponivel real
+        Map<Produto, Integer> quantidades = new LinkedHashMap<>();
         for (ItemPedido item : pedido.getItens()) {
-            produtoService.darBaixaPorVenda(item.getProduto(), item.getQuantidade());
+            quantidades.merge(item.getProduto(), item.getQuantidade(), Math::addExact);
         }
+        quantidades.forEach(produtoService::darBaixaPorVenda);
 
         // 2) Geracao do lancamento financeiro (conta a receber)
         financeiroService.gerarContaReceber(pedido);
@@ -131,10 +141,12 @@ public class PedidoService {
         return pedidoMapper.paraDTO(pedido);
     }
 
+    @Transactional
     public PedidoDTO consultar(Long numeroPedido) {
         return pedidoMapper.paraDTO(buscarEntidadeOuFalhar(numeroPedido));
     }
 
+    @Transactional
     public PaginaRespostaDTO<PedidoDTO> listarPaginado(Long clienteId, Pedido.StatusPedido status, int pagina, int tamanho) {
         List<PedidoDTO> conteudo = pedidoRepository.listarPaginado(clienteId, status, pagina, tamanho).stream()
                 .map(pedidoMapper::paraDTO)
@@ -149,9 +161,13 @@ public class PedidoService {
         if (!Boolean.TRUE.equals(produto.getAtivo())) {
             throw new RegraNegocioException("Produto inativo nao pode ser adicionado ao pedido: " + produto.getDescricao());
         }
-        if (produto.semEstoque() || produto.getQuantidade() < itemDTO.getQuantidade()) {
+        long solicitado = itemDTO.getQuantidade() + pedido.getItens().stream()
+                .filter(i -> i.getProduto().getId().equals(produto.getId()))
+                .mapToLong(ItemPedido::getQuantidade)
+                .sum();
+        if (produto.semEstoque() || produto.getQuantidade() < solicitado) {
             throw new RegraNegocioException("Estoque insuficiente para o produto '" + produto.getDescricao()
-                    + "' (disponivel: " + produto.getQuantidade() + ", solicitado: " + itemDTO.getQuantidade() + ")");
+                    + "' (disponivel: " + produto.getQuantidade() + ", solicitado no pedido: " + solicitado + ")");
         }
 
         ItemPedido item = new ItemPedido();
@@ -160,8 +176,33 @@ public class PedidoService {
         item.setValorUnitario(itemDTO.getValorUnitario() != null ? itemDTO.getValorUnitario() : produto.getPreco());
         item.setDesconto(itemDTO.getDesconto() != null ? itemDTO.getDesconto() : BigDecimal.ZERO);
         item.calcularSubtotal();
+        validarValores(item);
 
         pedido.adicionarItem(item);
+    }
+
+    private void recalcularTotal(Pedido pedido) {
+        pedido.recalcularValorTotal();
+        // como nenhum item e negativo, limitar o total limita tambem cada subtotal
+        if (pedido.getValorTotal().compareTo(VALOR_MAXIMO) > 0) {
+            throw new RegraNegocioException("Valor total do pedido excede o maximo permitido de " + VALOR_MAXIMO);
+        }
+    }
+
+    private void validarValores(ItemPedido item) {
+        if (item.getValorUnitario().signum() <= 0) {
+            throw new RegraNegocioException("Valor unitario deve ser maior que zero");
+        }
+        if (item.getDesconto().signum() < 0 || item.getSubtotal().signum() < 0) {
+            throw new RegraNegocioException("Desconto deve estar entre zero e o valor bruto do item");
+        }
+    }
+
+    private void exigirClienteAtivo(Pedido pedido) {
+        if (!pedido.getCliente().isAtivo()) {
+            throw new RegraNegocioException("Cliente inativo nao pode realizar pedidos: "
+                    + pedido.getCliente().getNome());
+        }
     }
 
     private void exigirStatus(Pedido pedido, Pedido.StatusPedido esperado, String operacao) {

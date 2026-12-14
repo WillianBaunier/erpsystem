@@ -28,8 +28,7 @@ public class PedidoDTO {
     @Schema(readOnly = true)
     private BigDecimal valorTotal;
 
-    @Valid
-    private List<ItemPedidoDTO> itens;
+    private List<@NotNull @Valid ItemPedidoDTO> itens;
 
     public Long getNumero() {
         return numero;

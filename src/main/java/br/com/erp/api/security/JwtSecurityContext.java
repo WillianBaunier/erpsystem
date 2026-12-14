@@ -2,33 +2,35 @@ package br.com.erp.api.security;
 
 import javax.ws.rs.core.SecurityContext;
 import java.security.Principal;
-import java.util.Set;
 
 /**
- * Implementacao de SecurityContext baseada nos claims extraidos do JWT.
- * Usada pelo AutenticacaoFilter e consultada pelo AutorizacaoFilter
- * (isUserInRole) para aplicar as restricoes de @RolesAllowed.
+ * SecurityContext da requisicao autenticada por JWT. Instalado pelo AutenticacaoFilter; o principal
+ * e o {@link UsuarioAutenticado}, de onde o AutorizacaoFilter e os endpoints leem as permissoes.
  */
 public class JwtSecurityContext implements SecurityContext {
 
-    private final String login;
-    private final Set<String> perfis;
+    private final UsuarioAutenticado usuario;
     private final boolean https;
 
-    public JwtSecurityContext(String login, Set<String> perfis, boolean https) {
-        this.login = login;
-        this.perfis = perfis;
+    public JwtSecurityContext(UsuarioAutenticado usuario, boolean https) {
+        this.usuario = usuario;
         this.https = https;
+    }
+
+    /** Usuario da requisicao, ou null quando ela nao foi autenticada. */
+    public static UsuarioAutenticado usuarioDe(SecurityContext contexto) {
+        Principal principal = contexto != null ? contexto.getUserPrincipal() : null;
+        return principal instanceof UsuarioAutenticado usuario ? usuario : null;
     }
 
     @Override
     public Principal getUserPrincipal() {
-        return () -> login;
+        return usuario;
     }
 
     @Override
     public boolean isUserInRole(String role) {
-        return perfis.contains(role);
+        return usuario.getPerfis().contains(role);
     }
 
     @Override

@@ -50,6 +50,7 @@ public class ClienteService {
     @Transactional
     public ClienteDTO alterar(Long id, ClienteDTO dto, String usuarioResponsavel) {
         Cliente cliente = buscarEntidadeOuFalhar(id);
+        UsuarioService.exigirVersao(dto.getVersao(), cliente.getVersao());
 
         if (!cliente.getCpfCnpj().equals(dto.getCpfCnpj())) {
             clienteRepository.buscarPorCpfCnpj(dto.getCpfCnpj()).ifPresent(outro -> {
@@ -65,6 +66,8 @@ public class ClienteService {
 
         registrarHistorico(cliente.getId(), HistoricoAlteracaoCliente.TipoOperacao.ALTERACAO,
                 usuarioResponsavel, "Antes: " + detalhesAntes + " | Depois: " + resumo(cliente));
+        // a resposta precisa levar a versao nova, para permitir outra edicao em seguida
+        clienteRepository.sincronizar();
 
         return clienteMapper.paraDTO(cliente);
     }
@@ -91,11 +94,11 @@ public class ClienteService {
         return new PaginaRespostaDTO<>(conteudo, pagina, tamanho, total);
     }
 
-    public PaginaRespostaDTO<ClienteDTO> listarPaginado(Cliente.StatusCliente status, int pagina, int tamanho) {
-        List<ClienteDTO> conteudo = clienteRepository.listarPaginado(status, pagina, tamanho).stream()
+    public PaginaRespostaDTO<ClienteDTO> listarPaginado(Cliente.StatusCliente status, String busca, int pagina, int tamanho) {
+        List<ClienteDTO> conteudo = clienteRepository.listarPaginado(status, busca, pagina, tamanho).stream()
                 .map(clienteMapper::paraDTO)
                 .toList();
-        long total = clienteRepository.contarTodos(status);
+        long total = clienteRepository.contarTodos(status, busca);
         return new PaginaRespostaDTO<>(conteudo, pagina, tamanho, total);
     }
 
@@ -128,6 +131,7 @@ public class ClienteService {
     }
 
     private String resumo(Cliente c) {
-        return c.getNome() + " / " + c.getEmail() + " / " + c.getTelefone() + " / " + c.getEndereco();
+        return c.getNome() + " / " + c.getCpfCnpj() + " / " + c.getEmail() + " / " + c.getTelefone() + " / " + c.getEndereco()
+                + " / " + c.getCidade() + " / " + c.getEstado() + " / " + c.getCep();
     }
 }

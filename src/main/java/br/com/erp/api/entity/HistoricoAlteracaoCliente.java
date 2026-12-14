@@ -28,8 +28,7 @@ public class HistoricoAlteracaoCliente {
     @Column(name = "data_hora", nullable = false)
     private LocalDateTime dataHora;
 
-    @Lob
-    @Column(name = "detalhes")
+    @Column(name = "detalhes", columnDefinition = "text")
     private String detalhes;
 
     public HistoricoAlteracaoCliente() {

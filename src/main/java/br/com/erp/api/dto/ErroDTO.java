@@ -1,11 +1,9 @@
 package br.com.erp.api.dto;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(name = "Erro", description = "Estrutura padronizada de erro da API")
 public class ErroDTO {
 

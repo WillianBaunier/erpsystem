@@ -1,6 +1,7 @@
 package br.com.erp.api.entity;
 
 import javax.persistence.*;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -15,6 +16,7 @@ public class Usuario {
     @Column(nullable = false, length = 150)
     private String nome;
 
+    /** Identifica o usuario nos tokens e nos historicos: nao muda depois do cadastro. */
     @Column(nullable = false, length = 150)
     private String login;
 
@@ -25,13 +27,45 @@ public class Usuario {
     @Column(nullable = false)
     private Boolean ativo = true;
 
-    @ManyToMany(fetch = FetchType.EAGER)
+    /** Incluida nos tokens emitidos; ao mudar, todos os tokens anteriores deixam de valer. */
+    @Column(name = "versao_token", nullable = false)
+    private Integer versaoToken = 0;
+
+    /** Nula nos usuarios anteriores ao controle desta data. */
+    @Column(name = "data_cadastro", updatable = false)
+    private LocalDateTime dataCadastro;
+
+    @ManyToMany
     @JoinTable(
             name = "usuario_permissao",
             joinColumns = @JoinColumn(name = "usuario_id"),
             inverseJoinColumns = @JoinColumn(name = "permissao_id")
     )
-    private Set<Permissao> permissoes = new HashSet<>();
+    private Set<Perfil> perfis = new HashSet<>();
+
+    /** Permissoes concedidas diretamente, alem das recebidas pelos perfis. */
+    @ElementCollection
+    @CollectionTable(name = "usuario_operacao", joinColumns = @JoinColumn(name = "usuario_id"))
+    private Set<Permissao> permissoesDiretas = new HashSet<>();
+
+    @Version
+    @Column(name = "versao")
+    private Long versao;
+
+    @PrePersist
+    void aoPersistir() {
+        if (dataCadastro == null) {
+            dataCadastro = LocalDateTime.now();
+        }
+    }
+
+    public void invalidarTokens() {
+        versaoToken = versaoToken + 1;
+    }
+
+    public boolean isAtivo() {
+        return Boolean.TRUE.equals(ativo);
+    }
 
     public Long getId() {
         return id;
@@ -73,11 +107,23 @@ public class Usuario {
         this.ativo = ativo;
     }
 
-    public Set<Permissao> getPermissoes() {
-        return permissoes;
+    public Integer getVersaoToken() {
+        return versaoToken;
     }
 
-    public void setPermissoes(Set<Permissao> permissoes) {
-        this.permissoes = permissoes;
+    public LocalDateTime getDataCadastro() {
+        return dataCadastro;
+    }
+
+    public Set<Perfil> getPerfis() {
+        return perfis;
+    }
+
+    public Set<Permissao> getPermissoesDiretas() {
+        return permissoesDiretas;
+    }
+
+    public Long getVersao() {
+        return versao;
     }
 }

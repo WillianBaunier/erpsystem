@@ -32,11 +32,8 @@ public class LogFilter implements ContainerRequestFilter, ContainerResponseFilte
 
     @Override
     public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) {
-        long tempoMs = -1;
         Object inicio = requestContext.getProperty(PROP_INICIO);
-        if (inicio instanceof Long inicioNanos) {
-            tempoMs = (System.nanoTime() - inicioNanos) / 1_000_000;
-        }
+        long tempoMs = inicio instanceof Long inicioNanos ? (System.nanoTime() - inicioNanos) / 1_000_000 : -1;
 
         SecurityContext sc = requestContext.getSecurityContext();
         String usuario = (sc != null && sc.getUserPrincipal() != null) ? sc.getUserPrincipal().getName() : "anonimo";
@@ -44,7 +41,7 @@ public class LogFilter implements ContainerRequestFilter, ContainerResponseFilte
         LOGGER.log(Level.INFO, () -> String.format(
                 "%s %s usuario=%s status=%d tempoMs=%d",
                 requestContext.getMethod(),
-                requestContext.getUriInfo().getPath(),
+                requestContext.getUriInfo().getPath(false),
                 usuario,
                 responseContext.getStatus(),
                 tempoMs

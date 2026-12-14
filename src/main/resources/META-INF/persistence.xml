@@ -22,7 +22,9 @@
         <class>br.com.erp.api.entity.ItemPedido</class>
         <class>br.com.erp.api.entity.Financeiro</class>
         <class>br.com.erp.api.entity.Usuario</class>
+        <class>br.com.erp.api.entity.Perfil</class>
         <class>br.com.erp.api.entity.Permissao</class>
+        <class>br.com.erp.api.entity.RegistroAuditoria</class>
 
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
         <properties>

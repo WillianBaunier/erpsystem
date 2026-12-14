@@ -62,7 +62,7 @@ class PedidoServiceTest {
         produtoComEstoque.setEstoqueMinimo(2);
         produtoComEstoque.setAtivo(true);
 
-        when(pedidoRepository.salvar(any(Pedido.class))).thenAnswer(inv -> {
+        lenient().when(pedidoRepository.salvar(any(Pedido.class))).thenAnswer(inv -> {
             Pedido p = inv.getArgument(0);
             if (p.getNumero() == null) {
                 p.setNumero(100L);
@@ -146,5 +146,65 @@ class PedidoServiceTest {
         assertEquals("FINALIZADO", finalizado.getStatus());
         verify(produtoService, times(1)).darBaixaPorVenda(produtoComEstoque, 2);
         verify(financeiroService, times(1)).gerarContaReceber(pedido);
+    }
+
+    private Pedido pedidoAberto() {
+        Pedido pedido = new Pedido();
+        pedido.setNumero(100L);
+        pedido.setCliente(clienteAtivo);
+        pedido.setStatus(Pedido.StatusPedido.ABERTO);
+        when(pedidoRepository.buscarPorNumero(100L)).thenReturn(java.util.Optional.of(pedido));
+        return pedido;
+    }
+
+    @Test
+    void naoDeveAceitarDescontoMaiorQueOValorDoItem() {
+        pedidoAberto();
+        when(produtoService.buscarEntidadeOuFalhar(10L)).thenReturn(produtoComEstoque);
+        ItemPedidoDTO item = new ItemPedidoDTO();
+        item.setProdutoId(10L);
+        item.setQuantidade(2);
+        item.setDesconto(new BigDecimal("100.01"));
+
+        assertThrows(RegraNegocioException.class, () -> pedidoService.adicionarItem(100L, item));
+        verify(pedidoRepository, never()).salvar(any());
+    }
+
+    @Test
+    void naoDeveFinalizarPedidoDeClienteInativado() {
+        pedidoAberto();
+        clienteAtivo.setStatus(Cliente.StatusCliente.INATIVO);
+
+        assertThrows(RegraNegocioException.class, () -> pedidoService.finalizar(100L));
+        verify(financeiroService, never()).gerarContaReceber(any());
+    }
+
+    private ItemPedidoDTO itemDe(int quantidade) {
+        ItemPedidoDTO item = new ItemPedidoDTO();
+        item.setProdutoId(10L);
+        item.setQuantidade(quantidade);
+        return item;
+    }
+
+    @Test
+    void naoDeveSomarItensRepetidosAcimaDoEstoque() {
+        pedidoAberto();
+        when(produtoService.buscarEntidadeOuFalhar(10L)).thenReturn(produtoComEstoque);
+        pedidoService.adicionarItem(100L, itemDe(15));
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                () -> pedidoService.adicionarItem(100L, itemDe(6)));
+
+        assertTrue(erro.getMessage().contains("disponivel: 20, solicitado no pedido: 21"));
+    }
+
+    @Test
+    void naoDeveAceitarTotalAcimaDoLimiteDoBanco() {
+        pedidoAberto();
+        produtoComEstoque.setPreco(new BigDecimal("9999999999.99"));
+        when(produtoService.buscarEntidadeOuFalhar(10L)).thenReturn(produtoComEstoque);
+
+        assertThrows(RegraNegocioException.class, () -> pedidoService.adicionarItem(100L, itemDe(2)));
+        verify(pedidoRepository, never()).salvar(any());
     }
 }

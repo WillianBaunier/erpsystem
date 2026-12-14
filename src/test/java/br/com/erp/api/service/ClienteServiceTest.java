@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -102,5 +103,29 @@ class ClienteServiceTest {
         when(clienteRepository.buscarPorId(7L)).thenReturn(Optional.of(cliente));
 
         assertThrows(RegraNegocioException.class, () -> clienteService.buscarEntidadeAtivaOuFalhar(7L));
+    }
+
+    @Test
+    void naoDeveSobrescreverAAlteracaoDeOutraPessoa() throws ReflectiveOperationException {
+        Cliente cliente = new Cliente();
+        cliente.setId(5L);
+        cliente.setCpfCnpj("12345678901");
+        cliente.setTelefone("3433334444");
+        Field versao = Cliente.class.getDeclaredField("versao"); // mantida pelo JPA, sem setter
+        versao.setAccessible(true);
+        versao.set(cliente, 3L);
+        when(clienteRepository.buscarPorId(5L)).thenReturn(Optional.of(cliente));
+        when(clienteRepository.salvar(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
+        ClienteDTO dto = criarDtoValido();
+
+        dto.setVersao(2L);
+        assertThrows(ConflitoException.class, () -> clienteService.alterar(5L, dto, "teste"));
+        assertEquals("3433334444", cliente.getTelefone());
+        verify(historicoRepository, never()).salvar(any());
+
+        dto.setVersao(3L);
+        assertEquals("34999998888", clienteService.alterar(5L, dto, "teste").getTelefone());
+        dto.setVersao(null);
+        assertDoesNotThrow(() -> clienteService.alterar(5L, dto, "teste"));
     }
 }

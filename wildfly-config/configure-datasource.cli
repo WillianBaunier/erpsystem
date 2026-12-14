@@ -36,4 +36,8 @@ data-source add \
     --jta=true \
     --use-ccm=true
 
+# OpenAPI em /openapi: o standalone-full.xml nao habilita o MicroProfile por padrao
+/extension=org.wildfly.extension.microprofile.openapi-smallrye:add
+/subsystem=microprofile-openapi-smallrye:add
+
 stop-embedded-server

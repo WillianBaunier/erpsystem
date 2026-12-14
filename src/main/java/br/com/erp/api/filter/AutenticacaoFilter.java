@@ -1,8 +1,9 @@
 package br.com.erp.api.filter;
 
+import br.com.erp.api.service.AuthService;
 import br.com.erp.api.exception.TokenInvalidoException;
 import br.com.erp.api.security.JwtSecurityContext;
-import br.com.erp.api.security.JwtUtil;
+import br.com.erp.api.security.UsuarioAutenticado;
 
 import javax.annotation.Priority;
 import javax.inject.Inject;
@@ -12,10 +13,12 @@ import javax.ws.rs.container.ContainerRequestFilter;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.ext.Provider;
 
+import java.util.Set;
+
 /**
  * Valida o Bearer Token (JWT) em toda requisicao e instala o SecurityContext
- * correspondente, usado posteriormente pelo AutorizacaoFilter para checar
- * @RolesAllowed nos endpoints.
+ * correspondente, com as permissoes atuais do usuario, usado posteriormente pelo
+ * AutorizacaoFilter para checar @RequerPermissao nos endpoints.
  *
  * Endpoints publicos (login, health, openapi) sao explicitamente ignorados.
  */
@@ -23,23 +26,20 @@ import javax.ws.rs.ext.Provider;
 @Priority(Priorities.AUTHENTICATION)
 public class AutenticacaoFilter implements ContainerRequestFilter {
 
-    private static final String[] CAMINHOS_PUBLICOS = {
-            "/auth/login",
-            "/openapi",
-            "/health"
-    };
+    private static final Set<String> CAMINHOS_PUBLICOS = Set.of("auth/login", "openapi", "health");
 
     @Inject
-    private JwtUtil jwtUtil;
+    private AuthService authService;
+
+    /** Comparacao exata (ignorando barras nas pontas): um prefixo liberaria caminhos nao previstos. */
+    static boolean caminhoPublico(String caminho) {
+        return CAMINHOS_PUBLICOS.contains(caminho.replaceAll("^/+|/+$", ""));
+    }
 
     @Override
     public void filter(ContainerRequestContext requestContext) {
-        String caminho = requestContext.getUriInfo().getPath();
-
-        for (String publico : CAMINHOS_PUBLICOS) {
-            if (caminho.startsWith(publico)) {
-                return;
-            }
+        if (caminhoPublico(requestContext.getUriInfo().getPath())) {
+            return;
         }
 
         String authorizationHeader = requestContext.getHeaderString(HttpHeaders.AUTHORIZATION);
@@ -48,9 +48,9 @@ public class AutenticacaoFilter implements ContainerRequestFilter {
         }
 
         String token = authorizationHeader.substring("Bearer ".length()).trim();
-        JwtUtil.ClaimsToken claims = jwtUtil.validarEExtrairClaims(token);
+        UsuarioAutenticado usuario = authService.autenticar(token);
 
         boolean https = "https".equalsIgnoreCase(requestContext.getUriInfo().getRequestUri().getScheme());
-        requestContext.setSecurityContext(new JwtSecurityContext(claims.getLogin(), claims.getPerfis(), https));
+        requestContext.setSecurityContext(new JwtSecurityContext(usuario, https));
     }
 }

@@ -24,6 +24,7 @@ public class ClienteMapper {
         dto.setCep(c.getCep());
         dto.setStatus(c.getStatus().name());
         dto.setDataCadastro(c.getDataCadastro());
+        dto.setVersao(c.getVersao());
         return dto;
     }
 

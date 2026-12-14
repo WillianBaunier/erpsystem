@@ -1,0 +1,39 @@
+/* Paleta validada para contraste e daltonismo sobre fundo branco. */
+:root { --g-azul: #2a78d6; --g-laranja: #eb6834; --g-ambar: #c98200; --g-vermelho: #c62f3b; }
+.azul { fill: var(--g-azul); }
+.laranja { fill: var(--g-laranja); }
+.ambar { fill: var(--g-ambar); }
+.vermelho { fill: var(--g-vermelho); }
+.fundo-azul { background: var(--g-azul); }
+.fundo-laranja { background: var(--g-laranja); }
+.fundo-ambar { background: var(--g-ambar); }
+.fundo-vermelho { background: var(--g-vermelho); }
+
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 10px; color: var(--tinta-2); font-size: 0.87rem; }
+.legenda span { display: inline-flex; align-items: center; gap: 7px; }
+.legenda i { width: 11px; height: 11px; border-radius: 3px; }
+.grafico-area { position: relative; width: 100%; border-radius: 6px; }
+.grafico-area svg { display: block; max-width: 100%; }
+.grade { stroke: #e7ebef; }
+.eixo { stroke: #b8c2cd; }
+.marca { fill: var(--tinta-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.apagado path { opacity: 0.45; }
+.dica { position: absolute; z-index: 5; top: 8px; min-width: 150px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 8px; background: var(--superficie); box-shadow: var(--sombra-alta); font-size: 0.87rem; pointer-events: none; }
+.dica p { margin-bottom: 4px; color: var(--tinta-2); white-space: nowrap; }
+.dica > div { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.dica i { width: 12px; height: 3px; border-radius: 2px; }
+.dica span { color: var(--tinta-2); }
+.dica .dica-total { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--linha); }
+.barras { display: grid; border-radius: 6px; }
+.barra { position: relative; display: grid; grid-template-columns: minmax(90px, 34%) minmax(0, 1fr); gap: 12px; align-items: center; min-height: 34px; padding: 0 6px; border-radius: 6px; }
+.barra-ativa { background: var(--superficie-2); }
+.barra-rotulo { overflow-wrap: anywhere; line-height: 1.2; font-size: 0.93rem; }
+.barra-trilho { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 48px; }
+.barra-corpo { display: flex; flex: none; gap: 2px; height: 16px; min-width: 3px; }
+.barra-corpo span { min-width: 2px; }
+.barra-corpo span:last-child { border-radius: 0 4px 4px 0; }
+.barra-valor { font-size: 0.87rem; font-variant-numeric: tabular-nums; margin-right: -48px; }
+.barra .dica { top: 30px; right: 6px; }
+.grafico-tabela { margin-top: 12px; font-size: 0.93rem; }
+.grafico-tabela summary { color: var(--primaria); cursor: pointer; width: fit-content; }
+.grafico-tabela .rolagem { max-height: 300px; overflow-y: auto; margin-top: 8px; }

@@ -20,7 +20,11 @@ public class PedidoRepository {
             em.persist(pedido);
             return pedido;
         }
-        return em.merge(pedido);
+        // merge de um pedido ja gerenciado copia os itens novos e deixa o original transiente na lista
+        // (TransientObjectException no commit). O flush persiste os itens por cascata e preenche os ids.
+        Pedido gerenciado = em.contains(pedido) ? pedido : em.merge(pedido);
+        em.flush();
+        return gerenciado;
     }
 
     public Optional<Pedido> buscarPorNumero(Long numero) {
@@ -35,7 +39,7 @@ public class PedidoRepository {
         if (status != null) {
             jpql.append(" AND p.status = :status");
         }
-        jpql.append(" ORDER BY p.data DESC");
+        jpql.append(" ORDER BY p.data DESC, p.numero DESC");
 
         var query = em.createQuery(jpql.toString(), Pedido.class);
         if (clienteId != null) {
